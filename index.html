@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مكتبة النبراس</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f766e"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<style>
+:root{--bg:#f6f5f1;--cd:#fff;--tx:#1d2330;--mu:#6b7280;--ac:#0f766e;--bd:#e3e1da;--bad:#b91c1c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14171c;--cd:#1e232b;--tx:#eceef2;--mu:#9aa3b2;--ac:#2dd4bf;--bd:#2c333d;--bad:#f87171}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14171c;--cd:#1e232b;--tx:#eceef2;--mu:#9aa3b2;--ac:#2dd4bf;--bd:#2c333d;--bad:#f87171}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif;min-height:100vh}
+main{padding:12px 12px 80px;max-width:720px;margin:auto}
+h2{font-size:18px;margin:14px 0 8px}h3{font-size:15px;margin:10px 0 6px}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:10px;margin-bottom:10px}
+input,select{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button,.btn{font:inherit;border:0;border-radius:8px;padding:9px 14px;background:var(--ac);color:var(--bg);cursor:pointer;display:inline-block;text-align:center}
+button.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}button.d{background:var(--bad);color:#fff}
+.row{display:flex;gap:6px;align-items:center;margin:5px 0}.row>*{flex:1;min-width:0}.row>.s{flex:0 0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--cd);color:var(--tx);border:1px solid var(--bd);display:flex;flex-direction:column;align-items:flex-start;padding:7px 10px}
+.chip small,.mu{color:var(--mu);font-size:13px}
+.tot{font-size:22px;font-weight:700;color:var(--ac)}
+nav{position:sticky;bottom:0;display:flex;background:var(--cd);border-top:1px solid var(--bd);padding:6px;gap:4px;margin:0 -12px}
+nav button{flex:1;background:transparent;color:var(--mu);padding:8px 2px;font-size:13px}
+nav button.on{color:var(--ac);font-weight:700}
+.t{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 16px;border-radius:20px;z-index:9;font-size:14px}
+.sm{width:64px}.q{display:flex;align-items:center;gap:4px;flex:0 0 auto}.q button{padding:4px 10px}
+.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--bd)}
+</style></head><body><main id="app"></main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+let S={p:[],s:[],u:[],shop:'مكتبة النبراس',cur:'ج'};
+try{const r=localStorage.getItem('shop_v1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem('shop_v1',JSON.stringify(S))}catch(e){}};
+const m=n=>(+n||0).toLocaleString('en',{maximumFractionDigits:2})+' '+S.cur;
+let tab='sell',cart=[],disc=0,eid=null,sc={sup:'',rows:[],busy:false,msg:''};
+function toast(t){const e=document.createElement('div');e.className='t';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),2200)}
+function go(t){tab=t;render()}
+function render(){
+ const T=[['sell','🛒','بيع'],['items','📦','الأصناف'],['buy','🧾','شراء'],['rep','📊','التقارير']];
+ $('#app').innerHTML=`<div id="v"></div><nav>${T.map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}<br>${x[2]}</button>`).join('')}</nav>`;
+ ({sell:vSell,items:vItems,buy:vBuy,rep:vRep})[tab]();
+}
+/* ===== بيع ===== */
+function vSell(){
+ $('#v').innerHTML=`<h2>${esc(S.shop)} — بيع جديد</h2>
+ <input id="q" placeholder="ابحث عن صنف أو خدمة…" oninput="drawRes()">
+ <div id="res" class="chips" style="margin:8px 0"></div>
+ <div class="card"><h3>بند حر (خدمة أو صنف غير مسجّل)</h3>
+ <div class="row"><input id="cn" placeholder="الوصف (مثال: تصوير مستندات)"><input id="cp" type="number" inputmode="decimal" placeholder="السعر" class="sm" style="width:90px;flex:0 0 90px"><button class="s" onclick="addFree()">+</button></div></div>
+ <div id="cart"></div>`;
+ drawRes();drawCart();
+}
+function drawRes(){
+ const q=norm($('#q').value);
+ const l=S.p.filter(p=>!q||norm(p.name).includes(q)).slice(0,40);
+ $('#res').innerHTML=l.map(p=>`<button class="chip" onclick="add('${p.id}')">${esc(p.name)}<small>${m(p.price)}${p.type=='item'?' · متوفر '+p.qty:' · خدمة'}</small></button>`).join('')||'<p class="mu">لا توجد نتائج. أضف الأصناف من تبويب «الأصناف» أو من فاتورة شراء.</p>';
+}
+function add(id){
+ const p=S.p.find(x=>x.id==id);if(!p)return;
+ const c=cart.find(x=>x.id==id);
+ if(c)c.qty++;else cart.push({id:p.id,name:p.name,price:p.price,cost:p.cost||0,qty:1,type:p.type});
+ if(p.type=='item'&&p.qty<=(c?c.qty-1:0))toast('تنبيه: الكمية المتوفرة غير كافية');
+ drawCart();
+}
+function addFree(){
+ const n=$('#cn').value.trim(),p=+$('#cp').value;
+ if(!n||!(p>=0))return toast('أدخل الوصف والسعر');
+ cart.push({id:null,name:n,price:p,cost:0,qty:1,type:'service'});$('#cn').value='';$('#cp').value='';drawCart();
+}
+function cq(i,d){cart[i].qty=Math.max(1,cart[i].qty+d);drawCart()}
+function cpr(i,v){cart[i].price=+v||0;drawCart()}
+function cdel(i){cart.splice(i,1);drawCart()}
+const sub=()=>cart.reduce((a,c)=>a+c.price*c.qty,0);
+function drawCart(){
+ const e=$('#cart');if(!e)return;
+ if(!cart.length){e.innerHTML='<p class="mu">السلة فارغة.</p>';return}
+ const tot=Math.max(0,sub()-disc);
+ e.innerHTML=`<div class="card"><h3>السلة</h3>${cart.map((c,i)=>`<div class="row"><div>${esc(c.name)}</div>
+ <input type="number" inputmode="decimal" value="${c.price}" style="width:80px;flex:0 0 80px" onchange="cpr(${i},this.value)">
+ <div class="q"><button class="g" onclick="cq(${i},-1)">−</button><b>${c.qty}</b><button class="g" onclick="cq(${i},1)">+</button></div>
+ <button class="g s" onclick="cdel(${i})">✕</button></div>`).join('')}
+ <div class="row"><span>خصم</span><input type="number" inputmode="decimal" value="${disc||''}" onchange="disc=+this.value||0;drawCart()"></div>
+ <div class="row"><span>الإجمالي</span><span class="tot">${m(tot)}</span></div>
+ <button style="width:100%" onclick="checkout()">إتمام البيع</button></div>`;
+}
+function checkout(){
+ if(!cart.length)return;
+ const total=Math.max(0,sub()-disc);
+ cart.forEach(c=>{if(c.id&&c.type=='item'){const p=S.p.find(x=>x.id==c.id);if(p)p.qty=Math.max(0,p.qty-c.qty)}});
+ S.s.push({id:uid(),t:Date.now(),lines:cart,disc,total});save();
+ cart=[];disc=0;toast('تم البيع ✓ '+m(total));vSell();
+}
+/* ===== الأصناف ===== */
+function vItems(){
+ const p=S.p.find(x=>x.id==eid)||{name:'',type:'item',price:'',cost:'',qty:'',min:''};
+ $('#v').innerHTML=`<h2>${eid?'تعديل صنف':'إضافة صنف / خدمة'}</h2><div class="card">
+ <div class="row"><input id="n" placeholder="الاسم" value="${esc(p.name)}"></div>
+ <div class="row"><select id="ty" onchange="$('#st').style.display=this.value=='item'?'':'none'"><option value="item" ${p.type=='item'?'selected':''}>صنف (له مخزون)</option><option value="service" ${p.type=='service'?'selected':''}>خدمة (بدون مخزون)</option></select></div>
+ <div class="row"><input id="pr" type="number" inputmode="decimal" placeholder="سعر البيع" value="${p.price}"><input id="co" type="number" inputmode="decimal" placeholder="سعر الشراء" value="${p.cost}"></div>
+ <div id="st" class="row" style="${p.type=='item'?'':'display:none'}"><input id="qt" type="number" inputmode="decimal" placeholder="الكمية" value="${p.qty}"><input id="mn" type="number" inputmode="decimal" placeholder="حد التنبيه" value="${p.min}"></div>
+ <div class="row"><button onclick="saveItem()">${eid?'حفظ التعديل':'إضافة'}</button>${eid?'<button class="g" onclick="eid=null;vItems()">إلغاء</button>':''}</div></div>
+ <input id="fq" placeholder="بحث في الأصناف…" oninput="drawItems()"><div id="il" style="margin-top:8px"></div>`;
+ drawItems();
+}
+function saveItem(){
+ const n=$('#n').value.trim();if(!n)return toast('أدخل الاسم');
+ const o={name:n,type:$('#ty').value,price:+$('#pr').value||0,cost:+$('#co').value||0,qty:+$('#qt').value||0,min:+$('#mn').value||0};
+ if(eid)Object.assign(S.p.find(x=>x.id==eid),o);else S.p.push(Object.assign({id:uid()},o));
+ save();eid=null;toast('تم الحفظ');vItems();
+}
+function drawItems(){
+ const q=norm($('#fq').value);
+ $('#il').innerHTML=S.p.filter(p=>!q||norm(p.name).includes(q)).map(p=>`<div class="card row"><div>${esc(p.name)} <span class="tag">${p.type=='item'?'صنف':'خدمة'}</span><br><span class="mu">بيع ${m(p.price)} · شراء ${m(p.cost)}${p.type=='item'?' · المخزون '+p.qty:''}</span></div>
+ <button class="g s" onclick="eid='${p.id}';vItems();scrollTo(0,0)">تعديل</button><button class="g s" onclick="delItem('${p.id}')">حذف</button></div>`).join('')||'<p class="mu">لا توجد أصناف بعد.</p>';
+}
+function delItem(id){if(confirm('حذف هذا الصنف؟')){S.p=S.p.filter(x=>x.id!=id);save();drawItems()}}
+/* ===== شراء + مسح الفاتورة ===== */
+function vBuy(){
+ $('#v').innerHTML=`<h2>فاتورة شراء</h2><div class="card">
+ <label class="btn" style="display:block">📷 تصوير / رفع صورة الفاتورة<input id="im" type="file" accept="image/*" capture="environment" hidden onchange="scan(this.files[0])"></label>
+ <p class="mu" id="sm">${esc(sc.msg)||'صوّر فاتورة مطبوعة وواضحة؛ القراءة مجانية وتتم على جهازك. راجع الأرقام دائمًا قبل الحفظ.'}</p></div><div id="br"></div>`;
+ drawBuy();
+}
+async function shrink(f){
+ const im=await createImageBitmap(f),k=Math.min(1,2200/Math.max(im.width,im.height));
+ const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+ c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ return new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+}
+function match(n){const k=norm(n);return S.p.find(p=>norm(p.name)==k)||S.p.find(p=>k&&(norm(p.name).includes(k)||k.includes(norm(p.name))))}
+const ad=t=>t.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.').replace(/٬/g,',');
+function parse(t){
+ const out=[];
+ for(let ln of ad(t).split('\n')){
+  ln=ln.trim();if(ln.length<3||/total|tax|vat|invoice|date|المجموع|الإجمالي|الاجمالي|ضريبة|فاتورة|تاريخ|رقم/i.test(ln))continue;
+  const nums=(ln.match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>parseFloat(x.replace(',','.')));
+  const name=ln.replace(/[\d.,|_:×xX*=\-—]+/g,' ').replace(/\s+/g,' ').trim();
+  if(name.length<2||!nums.length)continue;
+  let q=1,c=0;
+  if(nums.length>=3){const [x,y,z]=nums.slice(-3);if(Math.abs(x*y-z)<=z*.02+.01){q=Math.min(x,y);c=Math.max(x,y)}else{q=x;c=y}}
+  else if(nums.length==2){q=nums[0];c=nums[1]}else c=nums[0];
+  if(!(q>0))q=1;
+  const p=match(name);
+  out.push({name,qty:q,cost:c,price:p?p.price:Math.round(c*1.25*100)/100});
+ }
+ return out;
+}
+async function scan(f){
+ if(!f)return;
+ const set=t=>{const e=$('#sm');if(e)e.textContent=t};
+ set('⏳ جارٍ قراءة الفاتورة (أول مرة تحتاج إنترنت وقد تستغرق دقيقة)…');
+ try{
+  if(!window.Tesseract)throw new Error('محرك القراءة لم يُحمَّل، تأكد من الإنترنت');
+  const blob=await shrink(f);
+  const r=await Tesseract.recognize(blob,'ara+eng',{logger:x=>{if(x.status=='recognizing text')set('⏳ القراءة '+Math.round(x.progress*100)+'%')}});
+  sc.rows=parse(r.data.text);
+  sc.msg=sc.rows.length?`تم استخراج ${sc.rows.length} سطر. القراءة المجانية تقريبية: صحّح الأسماء والكميات والأسعار قبل الحفظ.`:'لم أستطع قراءة أصناف، جرّب صورة أوضح وإضاءة جيدة، أو أدخل الأسطر يدويًا.';
+ }catch(e){sc.msg='تعذّر المسح: '+(e.message||'خطأ')}
+ vBuy();
+}
+function drawBuy(){
+ const e=$('#br');
+ e.innerHTML=`<div class="card"><div class="row"><input placeholder="المورّد (اختياري)" value="${esc(sc.sup)}" onchange="sc.sup=this.value"></div>
+ ${sc.rows.map((r,i)=>{const p=match(r.name);return`<div class="card" style="background:var(--bg)"><div class="row"><input value="${esc(r.name)}" onchange="sc.rows[${i}].name=this.value;drawBuy()"><span class="tag s">${p?'موجود':'جديد'}</span><button class="g s" onclick="sc.rows.splice(${i},1);drawBuy()">✕</button></div>
+ <div class="row"><label class="mu">الكمية<input type="number" inputmode="decimal" value="${r.qty}" onchange="sc.rows[${i}].qty=+this.value||0;drawBuy()"></label>
+ <label class="mu">سعر الشراء<input type="number" inputmode="decimal" value="${r.cost}" onchange="sc.rows[${i}].cost=+this.value||0;drawBuy()"></label>
+ <label class="mu">سعر البيع<input type="number" inputmode="decimal" value="${r.price}" onchange="sc.rows[${i}].price=+this.value||0"></label></div></div>`}).join('')}
+ <div class="row"><button class="g" onclick="sc.rows.push({name:'',qty:1,cost:0,price:0});drawBuy()">+ إضافة سطر يدويًا</button></div>
+ <div class="row"><span>الإجمالي</span><b>${m(sc.rows.reduce((a,r)=>a+r.qty*r.cost,0))}</b></div>
+ ${sc.rows.length?'<button style="width:100%" onclick="saveBuy()">حفظ الفاتورة وإضافة للمخزون</button>':''}</div>`;
+}
+function saveBuy(){
+ const L=sc.rows.filter(r=>r.name.trim()&&r.qty>0);if(!L.length)return toast('لا توجد أسطر صالحة');
+ L.forEach(r=>{let p=match(r.name);
+  if(p){p.qty+=r.qty;if(r.cost>0)p.cost=r.cost;if(r.price>0)p.price=r.price}
+  else S.p.push({id:uid(),name:r.name.trim(),type:'item',price:r.price||r.cost,cost:r.cost,qty:r.qty,min:0})});
+ S.u.push({id:uid(),t:Date.now(),sup:sc.sup,lines:L,total:L.reduce((a,r)=>a+r.qty*r.cost,0)});
+ save();sc={sup:'',rows:[],msg:'✓ تم حفظ الفاتورة وتحديث المخزون.'};vBuy();
+}
+/* ===== التقارير ===== */
+function vRep(){
+ const d0=new Date().setHours(0,0,0,0),m0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime();
+ const st=t0=>{const l=S.s.filter(x=>x.t>=t0);return{n:l.length,tot:l.reduce((a,x)=>a+x.total,0),pr:l.reduce((a,x)=>a+x.lines.reduce((b,c)=>b+(c.price-c.cost)*c.qty,0)-x.disc,0)}};
+ const a=st(d0),b=st(m0);
+ const low=S.p.filter(p=>p.type=='item'&&p.qty<=p.min);
+ $('#v').innerHTML=`<h2>التقارير</h2><div class="card"><h3>اليوم</h3>${a.n} عملية · مبيعات <b>${m(a.tot)}</b> · ربح <b>${m(a.pr)}</b></div>
+ <div class="card"><h3>هذا الشهر</h3>${b.n} عملية · مبيعات <b>${m(b.tot)}</b> · ربح <b>${m(b.pr)}</b></div>
+ <div class="card"><h3>⚠️ أصناف على وشك النفاد</h3>${low.map(p=>`<div>${esc(p.name)} <span class="mu">(${p.qty})</span></div>`).join('')||'<span class="mu">لا يوجد</span>'}</div>
+ <div class="card"><h3>آخر المبيعات</h3>${S.s.slice(-10).reverse().map(x=>`<div class="row"><div>${new Date(x.t).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})}<br><span class="mu">${x.lines.map(c=>esc(c.name)+'×'+c.qty).join('، ')}</span></div><b class="s">${m(x.total)}</b></div>`).join('')||'<span class="mu">لا مبيعات بعد</span>'}</div>
+ <div class="card"><h3>الإعدادات والنسخ الاحتياطي</h3>
+ <div class="row"><input value="${esc(S.shop)}" placeholder="اسم المحل" onchange="S.shop=this.value;save()"><input value="${esc(S.cur)}" placeholder="العملة" style="flex:0 0 80px" onchange="S.cur=this.value;save()"></div>
+ <div class="row"><button class="g" onclick="exp()">⬇ نسخة احتياطية</button><label class="btn g" style="border:1px solid var(--bd)">⬆ استعادة<input type="file" accept=".json" hidden onchange="imp(this.files[0])"></label></div>
+ <p class="mu">البيانات محفوظة في هذا المتصفح/الجهاز فقط، فخذ نسخة احتياطية دوريًا.</p></div>`;
+}
+function exp(){
+ const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),l=document.createElement('a');
+ l.href=u;l.download='shop-backup.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+async function imp(f){
+ if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.p))throw 0;S=Object.assign(S,j);save();toast('تمت الاستعادة');vRep()}catch(e){toast('ملف غير صالح')}
+}
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
